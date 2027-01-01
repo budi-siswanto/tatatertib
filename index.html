@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoinSiswa - Catatan Tata Tertib SMP Nusantara</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #F4F6F9; color: #0F172A; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex">
+  <!-- Sidebar -->
+  <aside class="no-print hidden lg:flex lg:flex-col w-64 fixed inset-y-0 bg-[#182230] text-slate-200 z-30">
+    <div class="px-6 py-6">
+      <div class="text-xl font-bold tracking-tight text-white">PoinSiswa</div>
+      <div class="text-xs text-slate-400 mt-0.5">SMP Nusantara</div>
+    </div>
+    <nav id="nav-links" class="flex-1 px-3 space-y-1"></nav>
+    <div class="border-t border-white/10 p-4">
+      <div class="text-xs text-slate-400 mb-1">Peran Aktif (Simulasi RBAC)</div>
+      <select id="role-select" onchange="changeRole(this.value)" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-white text-xs px-2.5 py-2 focus:outline-none">
+        <option value="Admin">Pak Budi Santoso (Admin)</option>
+        <option value="Guru_BK">Bu Ratna Dewi (Guru_BK)</option>
+        <option value="Guru_Piket">Pak Hendra Wijaya (Guru_Piket)</option>
+      </select>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+    <header class="no-print sticky top-0 z-20 bg-white border-b border-slate-200 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div>
+        <div id="header-crumb" class="text-[11px] font-medium text-slate-500">Beranda</div>
+        <h1 id="header-title" class="text-lg font-bold text-slate-900 leading-tight">Dashboard Utama</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="backend-badge" class="hidden sm:inline-block text-xs font-medium text-slate-500">Mode Lokal</span>
+        <select id="mobile-nav" onchange="switchView(this.value)" class="lg:hidden rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700">
+          <option value="beranda">Beranda</option>
+          <option value="riwayat">Riwayat Pelanggaran</option>
+          <option value="siswa">Data Siswa</option>
+          <option value="surat">Surat Panggilan</option>
+        </select>
+      </div>
+    </header>
+
+    <main id="app-content" class="flex-1 p-4 sm:p-6 space-y-6"></main>
+  </div>
+
+  <!-- Modal Edit Pelanggaran -->
+  <div id="modal-pelanggaran" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <h3 class="text-base font-bold text-slate-900">Edit Riwayat Pelanggaran</h3>
+        <button onclick="closeModal('modal-pelanggaran')" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEditPelanggaran(event)" class="p-6 space-y-4">
+        <input type="hidden" id="ep-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal</label>
+            <input id="ep-tanggal" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Waktu</label>
+            <input id="ep-waktu" type="time" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Siswa (NIS)</label>
+          <select id="ep-nis" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Jenis Pelanggaran</label>
+            <select id="ep-jenis" onchange="syncJenisPoin()" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Poin</label>
+            <input id="ep-poin" type="number" max="0" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono font-semibold text-red-700" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Catatan / Kronologi</label>
+          <textarea id="ep-catatan" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-pelanggaran')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-lg bg-[#991B1B] px-4 py-2 text-sm font-medium text-white hover:bg-[#7F1D1D]">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Edit/Tambah Siswa -->
+  <div id="modal-siswa" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <h3 id="ms-title" class="text-base font-bold text-slate-900">Edit Data Siswa</h3>
+        <button onclick="closeModal('modal-siswa')" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEditSiswa(event)" class="p-6 space-y-4">
+        <input type="hidden" id="ms-mode" value="edit" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">NIS</label>
+            <input id="ms-nis" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Kelas</label>
+            <input id="ms-kelas" required placeholder="IX-B" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap</label>
+          <input id="ms-nama" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Nama Wali</label>
+            <input id="ms-wali" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">No. HP Wali</label>
+            <input id="ms-hp" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-siswa')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-lg bg-[#991B1B] px-4 py-2 text-sm font-medium text-white hover:bg-[#7F1D1D]">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Edit Surat Panggilan -->
+  <div id="modal-surat" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <h3 id="msp-title" class="text-base font-bold text-slate-900">Edit Surat Panggilan</h3>
+        <button onclick="closeModal('modal-surat')" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEditSurat(event)" class="p-6 space-y-4">
+        <input type="hidden" id="msp-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Nomor Surat</label>
+            <input id="msp-nomor" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Tingkat SP</label>
+            <select id="msp-tingkat" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="SP 1">SP 1</option>
+              <option value="SP 2">SP 2</option>
+              <option value="SP 3">SP 3</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Siswa</label>
+            <select id="msp-nis" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+            <select id="msp-status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="Draft">Draft</option>
+              <option value="Terkirim">Terkirim</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Dibatalkan">Dibatalkan</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Tgl Pertemuan</label>
+            <input id="msp-tgl" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Waktu</label>
+            <input id="msp-waktu" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value="09:00 WIB" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Tempat</label>
+            <input id="msp-tempat" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value="Ruang BK" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-surat')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-lg bg-[#991B1B] px-4 py-2 text-sm font-medium text-white hover:bg-[#7F1D1D]">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl p-6">
+      <h3 class="text-base font-bold text-slate-900">Yakin ingin menghapus data ini?</h3>
+      <p id="confirm-desc" class="mt-2 text-sm text-slate-600"></p>
+      <div id="confirm-item" class="mt-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800"></div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="closeModal('modal-confirm')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+        <button id="confirm-yes-btn" class="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-medium shadow-lg no-print"></div>
+
+  <script>
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx2Oa3bp4DTnk_Vh7q8Mae20m4A2szDAuvj-ZdFUGsQfNevvXTOi1ZyG1s0STQSbmNK/exec';
+    const HAS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+    const USERS = {
+      Admin: { nama: 'Pak Budi Santoso', email: 'budi.santoso@smpnusantara.sch.id', role: 'Admin' },
+      Guru_BK: { nama: 'Bu Ratna Dewi', email: 'ratna.dewi@smpnusantara.sch.id', role: 'Guru_BK' },
+      Guru_Piket: { nama: 'Pak Hendra Wijaya', email: 'hendra.wijaya@smpnusantara.sch.id', role: 'Guru_Piket' },
+    };
+    const JENIS_DEFAULT = [
+      { id_jenis: 'JNS-01', nama_pelanggaran: 'Terlambat Masuk (>15 mnt)', poin: -5 },
+      { id_jenis: 'JNS-02', nama_pelanggaran: 'Atribut Seragam Tidak Lengkap', poin: -5 },
+      { id_jenis: 'JNS-03', nama_pelanggaran: 'Membolos Jam Pelajaran', poin: -20 },
+      { id_jenis: 'JNS-04', nama_pelanggaran: 'Merusak Fasilitas Sekolah', poin: -25 },
+      { id_jenis: 'JNS-05', nama_pelanggaran: 'Merokok di Lingkungan Sekolah', poin: -50 },
+    ];
+
+    let state = {
+      view: 'beranda',
+      user: USERS.Admin,
+      jenisPelanggaran: JENIS_DEFAULT,
+      siswa: [
+        { nis: '20240901', nama: 'Rizky Amalia', kelas: 'IX-B', nama_wali: 'Bapak Supriyadi', no_hp_wali: '0812-3401-8891' },
+        { nis: '20240902', nama: 'Ahmad Fauzi', kelas: 'IX-A', nama_wali: 'Bapak Hasan Basri', no_hp_wali: '0813-5520-1124' },
+        { nis: '20250803', nama: 'Budi Santoso', kelas: 'VIII-C', nama_wali: 'Ibu Siti Aminah', no_hp_wali: '0856-9011-3342' },
+        { nis: '20240904', nama: 'Cahya Ningsih', kelas: 'IX-B', nama_wali: 'Bapak Bambang', no_hp_wali: '0812-8877-2201' },
+        { nis: '20240905', nama: 'Deni Pratama', kelas: 'IX-C', nama_wali: 'Bapak Kurniawan', no_hp_wali: '0821-4432-9910' },
+      ],
+      pelanggaran: [
+        { id_kasus: 'KAS-01', tanggal: '2027-01-01', waktu: '07:30', nis: '20240902', id_jenis: 'JNS-01', jenis_pelanggaran: 'Terlambat Masuk (>15 mnt)', poin: -5, catatan: 'Terlambat di gerbang pagi', guru_penginput: 'Pak Budi Santoso', email_penginput: 'budi.santoso@smpnusantara.sch.id' },
+        { id_kasus: 'KAS-02', tanggal: '2027-01-01', waktu: '07:25', nis: '20250803', id_jenis: 'JNS-02', jenis_pelanggaran: 'Atribut Seragam Tidak Lengkap', poin: -5, catatan: 'Tanpa dasi', guru_penginput: 'Pak Hendra Wijaya', email_penginput: 'hendra.wijaya@smpnusantara.sch.id' },
+        { id_kasus: 'KAS-03', tanggal: '2026-12-31', waktu: '11:15', nis: '20240904', id_jenis: 'JNS-03', jenis_pelanggaran: 'Membolos Jam Pelajaran', poin: -20, catatan: 'Di kantin saat jam Matematika', guru_penginput: 'Bu Ratna Dewi', email_penginput: 'ratna.dewi@smpnusantara.sch.id' },
+        { id_kasus: 'KAS-04', tanggal: '2026-12-29', waktu: '07:28', nis: '20240901', id_jenis: 'JNS-01', jenis_pelanggaran: 'Terlambat Masuk (>15 mnt)', poin: -5, catatan: 'Terlambat ketiga kalinya', guru_penginput: 'Pak Budi Santoso', email_penginput: 'budi.santoso@smpnusantara.sch.id' },
+        { id_kasus: 'KAS-05', tanggal: '2026-12-22', waktu: '10:30', nis: '20240901', id_jenis: 'JNS-05', jenis_pelanggaran: 'Merokok di Lingkungan Sekolah', poin: -50, catatan: 'Belakang gudang olahraga', guru_penginput: 'Pak Budi Santoso', email_penginput: 'budi.santoso@smpnusantara.sch.id' },
+      ],
+      suratPanggilan: [
+        { id_surat: 'SP-01', nomor_surat: '045/BK/SP-1/I/2027', nis: '20240901', tingkat_sp: 'SP 1', tanggal_surat: '2027-01-01', tanggal_panggilan: '2027-01-04', waktu_panggilan: '09:00 WIB', tempat: 'Ruang BK', status: 'Terkirim', dibuat_oleh: 'Pak Budi Santoso', email_pembuat: 'budi.santoso@smpnusantara.sch.id' },
+      ],
+    };
+
+    let confirmAction = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg, isError) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-[60] rounded-xl px-4 py-3 text-sm font-medium shadow-lg no-print ' + (isError ? 'bg-red-700 text-white' : 'bg-slate-900 text-white');
+      setTimeout(() => { el.classList.add('hidden'); }, 3200);
+    }
+
+    function canModify(ownerEmail, ownerName, strictAdminBk) {
+      if (state.user.role === 'Admin' || state.user.role === 'Guru_BK') return true;
+      if (strictAdminBk) return false;
+      return ownerEmail === state.user.email || ownerName === state.user.nama;
+    }
+
+    function getSiswaStats() {
+      const totals = {};
+      const counts = {};
+      state.pelanggaran.forEach((p) => {
+        totals[p.nis] = (totals[p.nis] || 0) + Number(p.poin || 0);
+        counts[p.nis] = (counts[p.nis] || 0) + 1;
+      });
+      return state.siswa.map((s) => {
+        const total_poin = totals[s.nis] || 0;
+        const status_sp = total_poin <= -100 ? 'Batas SP 3' : total_poin <= -75 ? 'Batas SP 2' : total_poin <= -50 ? 'Batas SP 1' : total_poin <= -25 ? 'Peringatan' : 'Aman';
+        return { ...s, total_poin, jumlah_kasus: counts[s.nis] || 0, status_sp };
+      });
+    }
+
+    function persistLocal() {
+      if (!HAS_GAS) {
+        try { localStorage.setItem('poinsiswa_gas_preview', JSON.stringify({ siswa: state.siswa, pelanggaran: state.pelanggaran, suratPanggilan: state.suratPanggilan })); } catch (e) {}
+      }
+    }
+
+    function postGasApi(action, payload, onSuccess) {
+      if (!GAS_WEB_APP_URL) return false;
+      fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, payload: payload, userEmail: state.user.email }),
+        redirect: 'follow',
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res && res.ok) {
+            if (res.data) {
+              state.pelanggaran = res.data.pelanggaran || state.pelanggaran;
+              state.siswa = res.data.siswa || state.siswa;
+              state.suratPanggilan = res.data.suratPanggilan || state.suratPanggilan;
+            }
+            if (onSuccess) onSuccess(res);
+          } else {
+            showToast((res && res.error) || 'Gagal sinkron ke Google Sheets.', true);
+          }
+        })
+        .catch(() => {
+          showToast('Perubahan tersimpan lokal (gagal terhubung ke Web App URL).', true);
+        });
+      return true;
+    }
+
+    function loadData() {
+      const badge = document.getElementById('backend-badge');
+      if (HAS_GAS) {
+        badge.textContent = 'Terhubung ke Google Sheets (Apps Script)';
+        google.script.run.withSuccessHandler((res) => {
+          if (res && res.ok) {
+            state.pelanggaran = res.pelanggaran || [];
+            state.siswa = res.siswa || [];
+            state.suratPanggilan = res.suratPanggilan || [];
+            if (res.jenisPelanggaran && res.jenisPelanggaran.length) state.jenisPelanggaran = res.jenisPelanggaran;
+            render();
+          }
+        }).getDashboardData();
+      } else {
+        try {
+          const saved = JSON.parse(localStorage.getItem('poinsiswa_gas_preview') || 'null');
+          if (saved && Array.isArray(saved.pelanggaran)) {
+            state.siswa = saved.siswa;
+            state.pelanggaran = saved.pelanggaran;
+            state.suratPanggilan = saved.suratPanggilan;
+          }
+        } catch (e) {}
+        render();
+
+        if (GAS_WEB_APP_URL) {
+          badge.textContent = 'Menyinkronkan ke Web App URL...';
+          fetch(GAS_WEB_APP_URL + '?action=dashboard', { redirect: 'follow' })
+            .then((r) => r.text())
+            .then((text) => {
+              const res = JSON.parse(text);
+              if (res && res.ok) {
+                state.pelanggaran = res.pelanggaran || [];
+                state.siswa = res.siswa || [];
+                state.suratPanggilan = res.suratPanggilan || [];
+                if (res.jenisPelanggaran && res.jenisPelanggaran.length) state.jenisPelanggaran = res.jenisPelanggaran;
+                badge.textContent = 'Terhubung ke Google Sheets';
+                persistLocal();
+                render();
+              } else {
+                badge.textContent = 'Mode Lokal (Sheet belum siap)';
+              }
+            })
+            .catch(() => {
+              badge.textContent = 'Mode Lokal (Offline / CORS)';
+            });
+        } else {
+          badge.textContent = 'Mode Browser / LocalStorage';
+        }
+      }
+    }
+
+    function changeRole(role) {
+      state.user = USERS[role] || USERS.Admin;
+      showToast('Peran aktif: ' + state.user.nama + ' (' + state.user.role + ')');
+      render();
+    }
+
+    function switchView(view) {
+      state.view = view;
+      const titles = {
+        beranda: ['Beranda', 'Dashboard Utama'],
+        riwayat: ['Pencatatan', 'Riwayat Pelanggaran'],
+        siswa: ['Master Data', 'Data Siswa'],
+        surat: ['Tindak Lanjut', 'Arsip Surat Panggilan (SP)'],
+      };
+      document.getElementById('header-crumb').textContent = titles[view][0];
+      document.getElementById('header-title').textContent = titles[view][1];
+      document.getElementById('mobile-nav').value = view;
+      render();
+    }
+
+    function actionButtonsHtml(allowed, onEditJs, onDeleteJs) {
+      if (!allowed) {
+        return '<span class="text-xs text-slate-400">Terkunci</span>';
+      }
+      return (
+        '<div class="inline-flex items-center justify-end gap-1.5">' +
+        '<button type="button" onclick="' + onEditJs + '" class="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">Edit</button>' +
+        '<button type="button" onclick="' + onDeleteJs + '" class="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Hapus</button>' +
+        '</div>'
+      );
+    }
+
+    function renderNav() {
+      const items = [
+        ['beranda', 'Beranda'],
+        ['riwayat', 'Riwayat Pelanggaran'],
+        ['siswa', 'Data Siswa'],
+        ['surat', 'Surat Panggilan (SP)'],
+      ];
+      document.getElementById('nav-links').innerHTML = items.map(([k, label]) => {
+        const active = state.view === k;
+        return '<button onclick="switchView(\'' + k + '\')" class="w-full text-left rounded-lg px-3.5 py-2.5 text-sm font-medium ' + (active ? 'bg-[#991B1B] text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white') + '">' + label + '</button>';
+      }).join('');
+    }
+
+    function renderPelanggaranTable(items, title) {
+      const siswaMap = {};
+      state.siswa.forEach((s) => { siswaMap[s.nis] = s; });
+      const rows = items.map((p) => {
+        const s = siswaMap[p.nis] || {};
+        const ok = canModify(p.email_penginput, p.guru_penginput, false);
+        return '<tr class="border-b border-slate-100 hover:bg-slate-50">' +
+          '<td class="py-3 pl-5 pr-3 text-xs font-mono text-slate-600">' + esc(p.tanggal) + ' ' + esc(p.waktu || '') + '</td>' +
+          '<td class="py-3 px-3 font-semibold text-slate-900">' + esc(s.nama || p.nis) + '<div class="text-xs font-normal text-slate-500">Kelas ' + esc(s.kelas || '-') + '</div></td>' +
+          '<td class="py-3 px-3 text-sm text-slate-700">' + esc(p.jenis_pelanggaran) + '<div class="text-xs text-slate-400">Oleh ' + esc(p.guru_penginput) + '</div></td>' +
+          '<td class="py-3 px-3 text-right font-mono text-xs font-bold text-[#991B1B]">' + esc(p.poin) + ' Poin</td>' +
+          '<td class="py-3 pl-3 pr-5 text-right whitespace-nowrap">' + actionButtonsHtml(ok, "openEditPelanggaran('" + esc(p.id_kasus) + "')", "askDeletePelanggaran('" + esc(p.id_kasus) + "')") + '</td>' +
+          '</tr>';
+      }).join('');
+
+      return '<section class="rounded-xl bg-white border border-slate-200 overflow-hidden">' +
+        '<div class="px-5 py-4 border-b border-slate-100"><h2 class="text-base font-bold text-slate-900">' + title + '</h2></div>' +
+        '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+        '<tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">' +
+        '<th class="py-3 pl-5 pr-3">Tanggal</th><th class="py-3 px-3">Siswa</th><th class="py-3 px-3">Jenis Pelanggaran</th><th class="py-3 px-3 text-right">Poin</th><th class="py-3 pl-3 pr-5 text-right">Aksi</th>' +
+        '</tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="py-8 text-center text-sm text-slate-500">Belum ada data pelanggaran.</td></tr>') + '</tbody></table></div></section>';
+    }
+
+    function render() {
+      renderNav();
+      const stats = getSiswaStats();
+      const content = document.getElementById('app-content');
+
+      if (state.view === 'beranda') {
+        const kritis = stats.filter((s) => s.total_poin <= -50);
+        const hariIni = state.pelanggaran.filter((p) => p.tanggal === '2027-01-01').length;
+        content.innerHTML =
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">' +
+          '<div class="rounded-xl bg-white border border-slate-200 p-5 border-t-4 border-t-[#991B1B]"><div class="text-xs font-semibold text-slate-600">Pelanggaran Hari Ini</div><div class="text-3xl font-bold text-[#991B1B] mt-2 font-mono">' + hariIni + '</div></div>' +
+          '<div class="rounded-xl bg-white border border-slate-200 p-5 border-t-4 border-t-amber-500"><div class="text-xs font-semibold text-slate-600">Siswa Kritis (&le; -50)</div><div class="text-3xl font-bold text-amber-600 mt-2 font-mono">' + kritis.length + '</div></div>' +
+          '<div class="rounded-xl bg-white border border-slate-200 p-5 border-t-4 border-t-emerald-600"><div class="text-xs font-semibold text-slate-600">Total Kasus Tercatat</div><div class="text-3xl font-bold text-emerald-700 mt-2 font-mono">' + state.pelanggaran.length + '</div></div>' +
+          '</div>' +
+          renderPelanggaranTable(state.pelanggaran.slice(0, 6), 'Pelanggaran Terbaru');
+      } else if (state.view === 'riwayat') {
+        content.innerHTML = renderPelanggaranTable(state.pelanggaran, 'Semua Riwayat Pelanggaran');
+      } else if (state.view === 'siswa') {
+        const ok = canModify('', '', true);
+        const rows = stats.map((s) =>
+          '<tr class="border-b border-slate-100 hover:bg-slate-50">' +
+          '<td class="py-3 pl-5 pr-3 font-mono text-xs text-slate-600">' + esc(s.nis) + '</td>' +
+          '<td class="py-3 px-3 font-semibold text-slate-900">' + esc(s.nama) + '</td>' +
+          '<td class="py-3 px-3 text-sm">' + esc(s.kelas) + '</td>' +
+          '<td class="py-3 px-3 text-right font-mono text-xs font-bold ' + (s.total_poin <= -50 ? 'text-[#991B1B]' : 'text-slate-700') + '">' + s.total_poin + ' Poin</td>' +
+          '<td class="py-3 px-3 text-xs font-semibold">' + esc(s.status_sp) + '</td>' +
+          '<td class="py-3 pl-3 pr-5 text-right whitespace-nowrap">' + actionButtonsHtml(ok, "openEditSiswa('" + esc(s.nis) + "')", "askDeleteSiswa('" + esc(s.nis) + "')") + '</td>' +
+          '</tr>'
+        ).join('');
+        content.innerHTML =
+          '<section class="rounded-xl bg-white border border-slate-200 overflow-hidden">' +
+          '<div class="flex items-center justify-between px-5 py-4 border-b border-slate-100"><h2 class="text-base font-bold text-slate-900">Data Siswa</h2>' +
+          (ok ? '<button onclick="openAddSiswa()" class="rounded-lg bg-[#991B1B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#7F1D1D]">+ Tambah Siswa</button>' : '') +
+          '</div><div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          '<tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600"><th class="py-3 pl-5 pr-3">NIS</th><th class="py-3 px-3">Nama</th><th class="py-3 px-3">Kelas</th><th class="py-3 px-3 text-right">Total Poin</th><th class="py-3 px-3">Status</th><th class="py-3 pl-3 pr-5 text-right">Aksi</th></tr>' +
+          '</thead><tbody>' + rows + '</tbody></table></div></section>';
+      } else if (state.view === 'surat') {
+        const siswaMap = {};
+        state.siswa.forEach((s) => { siswaMap[s.nis] = s; });
+        const rows = state.suratPanggilan.map((sp) => {
+          const s = siswaMap[sp.nis] || {};
+          const ok = canModify(sp.email_pembuat, sp.dibuat_oleh, false);
+          return '<tr class="border-b border-slate-100 hover:bg-slate-50">' +
+            '<td class="py-3 pl-5 pr-3 font-mono text-xs font-semibold">' + esc(sp.nomor_surat) + '</td>' +
+            '<td class="py-3 px-3 font-semibold">' + esc(s.nama || sp.nis) + ' <span class="text-xs font-normal text-slate-500">(' + esc(s.kelas || '-') + ')</span></td>' +
+            '<td class="py-3 px-3 text-xs font-semibold text-[#991B1B]">' + esc(sp.tingkat_sp) + '</td>' +
+            '<td class="py-3 px-3 text-xs">' + esc(sp.tanggal_panggilan) + ' · ' + esc(sp.waktu_panggilan) + '</td>' +
+            '<td class="py-3 px-3 text-xs font-semibold">' + esc(sp.status) + '</td>' +
+            '<td class="py-3 pl-3 pr-5 text-right whitespace-nowrap">' + actionButtonsHtml(ok, "openEditSurat('" + esc(sp.id_surat) + "')", "askDeleteSurat('" + esc(sp.id_surat) + "')") + '</td>' +
+            '</tr>';
+        }).join('');
+        content.innerHTML =
+          '<section class="rounded-xl bg-white border border-slate-200 overflow-hidden">' +
+          '<div class="px-5 py-4 border-b border-slate-100"><h2 class="text-base font-bold text-slate-900">Arsip Surat Panggilan (SP)</h2></div>' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          '<tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600"><th class="py-3 pl-5 pr-3">Nomor Surat</th><th class="py-3 px-3">Siswa</th><th class="py-3 px-3">Tingkat</th><th class="py-3 px-3">Jadwal</th><th class="py-3 px-3">Status</th><th class="py-3 pl-3 pr-5 text-right">Aksi</th></tr>' +
+          '</thead><tbody>' + (rows || '<tr><td colspan="6" class="py-8 text-center text-sm text-slate-500">Belum ada arsip surat panggilan.</td></tr>') + '</tbody></table></div></section>';
+      }
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openEditPelanggaran(idKasus) {
+      const p = state.pelanggaran.find((x) => x.id_kasus === idKasus);
+      if (!p) return;
+      document.getElementById('ep-id').value = p.id_kasus;
+      document.getElementById('ep-tanggal').value = p.tanggal;
+      document.getElementById('ep-waktu').value = p.waktu || '07:30';
+      document.getElementById('ep-nis').innerHTML = state.siswa.map((s) => '<option value="' + esc(s.nis) + '"' + (s.nis === p.nis ? ' selected' : '') + '>' + esc(s.nama) + ' (' + esc(s.kelas) + ')</option>').join('');
+      document.getElementById('ep-jenis').innerHTML = state.jenisPelanggaran.map((j) => '<option value="' + esc(j.id_jenis) + '"' + (j.id_jenis === p.id_jenis ? ' selected' : '') + '>' + esc(j.nama_pelanggaran) + ' (' + j.poin + ' poin)</option>').join('');
+      document.getElementById('ep-poin').value = p.poin;
+      document.getElementById('ep-catatan').value = p.catatan || '';
+      openModal('modal-pelanggaran');
+    }
+
+    function syncJenisPoin() {
+      const id = document.getElementById('ep-jenis').value;
+      const found = state.jenisPelanggaran.find((j) => j.id_jenis === id);
+      if (found) document.getElementById('ep-poin').value = found.poin;
+    }
+
+    function submitEditPelanggaran(e) {
+      e.preventDefault();
+      const idKasus = document.getElementById('ep-id').value;
+      const nis = document.getElementById('ep-nis').value;
+      const s = state.siswa.find((x) => x.nis === nis) || {};
+      const idJenis = document.getElementById('ep-jenis').value;
+      const j = state.jenisPelanggaran.find((x) => x.id_jenis === idJenis) || {};
+      const payload = {
+        id_kasus: idKasus,
+        tanggal: document.getElementById('ep-tanggal').value,
+        waktu: document.getElementById('ep-waktu').value,
+        nis: nis,
+        nama_siswa: s.nama || '',
+        kelas: s.kelas || '',
+        id_jenis: idJenis,
+        jenis_pelanggaran: j.nama_pelanggaran || '',
+        poin: Number(document.getElementById('ep-poin').value),
+        catatan: document.getElementById('ep-catatan').value,
+      };
+      if (HAS_GAS) {
+        google.script.run
+          .withSuccessHandler((res) => { if (res && res.data) { state.pelanggaran = res.data.pelanggaran; state.siswa = res.data.siswa; } render(); showToast('Data pelanggaran diperbarui di Google Sheets.'); })
+          .withFailureHandler((err) => showToast(err.message, true))
+          .updatePelanggaran(payload, state.user);
+      } else {
+        state.pelanggaran = state.pelanggaran.map((x) => x.id_kasus === idKasus ? { ...x, ...payload } : x);
+        persistLocal();
+        render();
+        showToast('Data pelanggaran diperbarui & poin dihitung ulang.');
+        postGasApi('updatePelanggaran', payload, () => { render(); showToast('Tersinkron ke Google Sheets.'); });
+      }
+      closeModal('modal-pelanggaran');
+    }
+
+    function askDeletePelanggaran(idKasus) {
+      const p = state.pelanggaran.find((x) => x.id_kasus === idKasus);
+      if (!p) return;
+      document.getElementById('confirm-desc').textContent = 'Total poin siswa dan ringkasan Dashboard akan diperbarui otomatis setelah dihapus.';
+      document.getElementById('confirm-item').textContent = p.id_kasus + ' · ' + p.jenis_pelanggaran + ' (' + p.poin + ' Poin)';
+      confirmAction = () => {
+        if (HAS_GAS) {
+          google.script.run
+            .withSuccessHandler((res) => { if (res && res.data) { state.pelanggaran = res.data.pelanggaran; state.siswa = res.data.siswa; } render(); showToast('Data pelanggaran dihapus dari Google Sheets.'); })
+            .withFailureHandler((err) => showToast(err.message, true))
+            .deletePelanggaran(idKasus, state.user);
+        } else {
+          state.pelanggaran = state.pelanggaran.filter((x) => x.id_kasus !== idKasus);
+          persistLocal();
+          render();
+          showToast('Data pelanggaran berhasil dihapus.');
+          postGasApi('deletePelanggaran', { id_kasus: idKasus }, () => { render(); });
+        }
+      };
+      openModal('modal-confirm');
+    }
+
+    function openAddSiswa() {
+      document.getElementById('ms-title').textContent = 'Tambah Siswa Baru';
+      document.getElementById('ms-mode').value = 'create';
+      document.getElementById('ms-nis').readOnly = false;
+      document.getElementById('ms-nis').value = '';
+      document.getElementById('ms-nama').value = '';
+      document.getElementById('ms-kelas').value = 'VII-A';
+      document.getElementById('ms-wali').value = '';
+      document.getElementById('ms-hp').value = '';
+      openModal('modal-siswa');
+    }
+
+    function openEditSiswa(nis) {
+      const s = state.siswa.find((x) => x.nis === nis);
+      if (!s) return;
+      document.getElementById('ms-title').textContent = 'Edit Data Siswa';
+      document.getElementById('ms-mode').value = 'edit';
+      document.getElementById('ms-nis').readOnly = true;
+      document.getElementById('ms-nis').value = s.nis;
+      document.getElementById('ms-nama').value = s.nama;
+      document.getElementById('ms-kelas').value = s.kelas;
+      document.getElementById('ms-wali').value = s.nama_wali || '';
+      document.getElementById('ms-hp').value = s.no_hp_wali || '';
+      openModal('modal-siswa');
+    }
+
+    function submitEditSiswa(e) {
+      e.preventDefault();
+      const mode = document.getElementById('ms-mode').value;
+      const payload = {
+        nis: document.getElementById('ms-nis').value.trim(),
+        nama: document.getElementById('ms-nama').value.trim(),
+        kelas: document.getElementById('ms-kelas').value.trim(),
+        nama_wali: document.getElementById('ms-wali').value.trim(),
+        no_hp_wali: document.getElementById('ms-hp').value.trim(),
+      };
+      if (HAS_GAS) {
+        const runner = google.script.run.withSuccessHandler((res) => { if (res && res.data) { state.siswa = res.data.siswa; state.pelanggaran = res.data.pelanggaran; } render(); showToast('Data siswa disimpan ke Google Sheets.'); }).withFailureHandler((err) => showToast(err.message, true));
+        if (mode === 'create') runner.addSiswa(payload, state.user); else runner.updateSiswa(payload, state.user);
+      } else {
+        if (mode === 'create') state.siswa.unshift(payload); else state.siswa = state.siswa.map((x) => x.nis === payload.nis ? { ...x, ...payload } : x);
+        persistLocal();
+        render();
+        showToast('Data siswa berhasil disimpan.');
+        postGasApi(mode === 'create' ? 'addSiswa' : 'updateSiswa', payload, () => { render(); });
+      }
+      closeModal('modal-siswa');
+    }
+
+    function askDeleteSiswa(nis) {
+      const s = state.siswa.find((x) => x.nis === nis);
+      if (!s) return;
+      document.getElementById('confirm-desc').textContent = 'Data siswa beserta riwayat pelanggaran terkait akan dihapus.';
+      document.getElementById('confirm-item').textContent = s.nama + ' (NIS ' + s.nis + ' · Kelas ' + s.kelas + ')';
+      confirmAction = () => {
+        if (HAS_GAS) {
+          google.script.run
+            .withSuccessHandler((res) => { if (res && res.data) { state.siswa = res.data.siswa; } render(); showToast('Siswa dihapus dari Google Sheets.'); })
+            .withFailureHandler((err) => showToast(err.message, true))
+            .deleteSiswa(nis, state.user);
+        } else {
+          state.siswa = state.siswa.filter((x) => x.nis !== nis);
+          state.pelanggaran = state.pelanggaran.filter((x) => x.nis !== nis);
+          persistLocal();
+          render();
+          showToast('Data siswa berhasil dihapus.');
+          postGasApi('deleteSiswa', { nis: nis }, () => { render(); });
+        }
+      };
+      openModal('modal-confirm');
+    }
+
+    function openEditSurat(idSurat) {
+      const sp = state.suratPanggilan.find((x) => x.id_surat === idSurat);
+      if (!sp) return;
+      document.getElementById('msp-id').value = sp.id_surat;
+      document.getElementById('msp-nomor').value = sp.nomor_surat;
+      document.getElementById('msp-tingkat').value = sp.tingkat_sp;
+      document.getElementById('msp-status').value = sp.status;
+      document.getElementById('msp-tgl').value = sp.tanggal_panggilan;
+      document.getElementById('msp-waktu').value = sp.waktu_panggilan;
+      document.getElementById('msp-tempat').value = sp.tempat;
+      document.getElementById('msp-nis').innerHTML = state.siswa.map((s) => '<option value="' + esc(s.nis) + '"' + (s.nis === sp.nis ? ' selected' : '') + '>' + esc(s.nama) + ' (' + esc(s.kelas) + ')</option>').join('');
+      openModal('modal-surat');
+    }
+
+    function submitEditSurat(e) {
+      e.preventDefault();
+      const idSurat = document.getElementById('msp-id').value;
+      const payload = {
+        id_surat: idSurat,
+        nomor_surat: document.getElementById('msp-nomor').value.trim(),
+        tingkat_sp: document.getElementById('msp-tingkat').value,
+        nis: document.getElementById('msp-nis').value,
+        status: document.getElementById('msp-status').value,
+        tanggal_panggilan: document.getElementById('msp-tgl').value,
+        waktu_panggilan: document.getElementById('msp-waktu').value.trim(),
+        tempat: document.getElementById('msp-tempat').value.trim(),
+      };
+      if (HAS_GAS) {
+        google.script.run
+          .withSuccessHandler((res) => { if (res && res.data) { state.suratPanggilan = res.data.suratPanggilan; } render(); showToast('Surat panggilan diperbarui di Google Sheets.'); })
+          .withFailureHandler((err) => showToast(err.message, true))
+          .updateSuratPanggilan(payload, state.user);
+      } else {
+        state.suratPanggilan = state.suratPanggilan.map((x) => x.id_surat === idSurat ? { ...x, ...payload } : x);
+        persistLocal();
+        render();
+        showToast('Arsip surat panggilan berhasil diperbarui.');
+        postGasApi('updateSuratPanggilan', payload, () => { render(); });
+      }
+      closeModal('modal-surat');
+    }
+
+    function askDeleteSurat(idSurat) {
+      const sp = state.suratPanggilan.find((x) => x.id_surat === idSurat);
+      if (!sp) return;
+      document.getElementById('confirm-desc').textContent = 'Arsip surat panggilan ini akan dihapus permanen.';
+      document.getElementById('confirm-item').textContent = sp.nomor_surat + ' · ' + sp.tingkat_sp;
+      confirmAction = () => {
+        if (HAS_GAS) {
+          google.script.run
+            .withSuccessHandler((res) => { if (res && res.data) { state.suratPanggilan = res.data.suratPanggilan; } render(); showToast('Surat panggilan dihapus dari Google Sheets.'); })
+            .withFailureHandler((err) => showToast(err.message, true))
+            .deleteSuratPanggilan(idSurat, state.user);
+        } else {
+          state.suratPanggilan = state.suratPanggilan.filter((x) => x.id_surat !== idSurat);
+          persistLocal();
+          render();
+          showToast('Arsip surat panggilan berhasil dihapus.');
+          postGasApi('deleteSuratPanggilan', { id_surat: idSurat }, () => { render(); });
+        }
+      };
+      openModal('modal-confirm');
+    }
+
+    document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+      if (typeof confirmAction === 'function') confirmAction();
+      confirmAction = null;
+      closeModal('modal-confirm');
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
